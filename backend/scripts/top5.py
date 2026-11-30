@@ -104,7 +104,10 @@ def candidates(reg: dict, spe: dict, test: dict) -> dict:
     return out
 
 
-def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False) -> list[dict]:
+def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False, late_ok: bool = False) -> list[dict]:
+    """late_ok: the actor freezes its own picks at kick-off -45 min (tennis, the Mathématicien), so a pick that reaches
+    the list a few seconds after that point (29/11, Cobolli +6,5 jeux, owner 30/11) still enters while the match has
+    not started."""
     by_match = {c["match_id"]: c for c in cands}
     kept = []
     for p in prev or []:
@@ -124,7 +127,7 @@ def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False
             continue
         t = _when(c.get("coup_envoi"))
         frozen = retro or (t is not None and now >= t - FREEZE)
-        if frozen and not retro and prev is not None:
+        if frozen and not retro and prev is not None and not (late_ok and t is not None and now < t):
             continue  # its kick-off window passed before it entered the Top 5: too late to add it
         pool.append({**c, "fige": frozen})
     pool.sort(key=lambda c: (-c["confiance"], c.get("coup_envoi") or ""))
@@ -174,7 +177,8 @@ def build(jour, reg, spe, test, prev, now, retro=False) -> dict:
             if jour >= ARRET_DU and s in GARDES_TOP5 and a not in GARDES_TOP5[s]:
                 continue
             pool = [c for c in cands[s][a] if _in_range(s, c, a)]
-            ps = pick(pool, ((prev.get(s) or {}).get(a) or {}).get("positions"), now, retro)
+            ps = pick(pool, ((prev.get(s) or {}).get(a) or {}).get("positions"), now, retro,
+                      late_ok=(s == "tennis" and a == "m"))
             if s in ODDS_SPORT and jour >= ODDS_SPORT_FROM and a != "test":
                 regle = regle.rstrip(".") + ", cote de 1,70 à 2,00."
             doc[s][a] = {"regle": regle, "positions": ps, "ratio": ratio(ps), "candidats": len(pool)}
