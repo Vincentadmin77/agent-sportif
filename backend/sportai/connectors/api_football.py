@@ -217,11 +217,16 @@ class ApiFootballProvider:
         ), stats
 
     def _fixture(self, f: dict, competition: str) -> Fixture:
+        # A cup tie that went to extra time is settled on its 90-minute score, like every position.
+        g = f["goals"]
+        ft = (f.get("score") or {}).get("fulltime") or {}
+        if f["fixture"]["status"]["short"] in ("AET", "PEN") and ft.get("home") is not None:
+            g = ft
         return Fixture(
             provider=self.name, provider_event_id=str(f["fixture"]["id"]), competition=competition,
             kickoff=_ts(f["fixture"]["date"]), home=f["teams"]["home"]["name"], away=f["teams"]["away"]["name"],
             mode="real", status=_STATUS.get(f["fixture"]["status"]["short"], "scheduled"),
-            home_goals=f["goals"]["home"], away_goals=f["goals"]["away"],
+            home_goals=g["home"], away_goals=g["away"],
             home_id=f["teams"]["home"].get("id"), away_id=f["teams"]["away"].get("id"),
             referee=f["fixture"].get("referee"),
         )
