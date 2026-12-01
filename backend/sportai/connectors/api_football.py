@@ -30,6 +30,9 @@ LEAGUE_IDS = {"FR1": 61, "EN1": 39, "ES1": 140, "DE1": 78, "IT1": 135, "UCL": 2,
               # on Ligue 1, Ligue 2, National and the cup's own past rounds; the national teams on their official
               # matches (services/runs.py EXTRA_HISTORY).
               "FRC": 66, "UNL": 5, "FR2": 62, "FR3": 63, "WC": 1, "WCQE": 32, "EURO": 4, "EUROQ": 960,
+              # German, Spanish and Italian cups, analysed since 2026-12-01 (owner), rated like the Coupe de France
+              # on the top league, the second division and the cup's own past rounds.
+              "DEC": 81, "ESC": 143, "ITC": 137, "DE2": 79, "ES2": 141, "IT2": 136,
               # Only used as training history of the Champions League model (services/runs.py UCL_EXTRA):
               # the other European cups and the leagues their clubs come from.
               "UEL": 3, "UECL": 848,
