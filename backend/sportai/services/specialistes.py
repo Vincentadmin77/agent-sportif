@@ -81,6 +81,10 @@ REGULAR_SHARE = 0.5
 # - owner 2026-11-28 08:26Z: only in the ONE match just before the big one, whatever the number of days, and
 #   before the last club match before an international break too (08:27Z, scripts/specialistes._ucl_calendar).
 UCL_PENALTY = 0.03
+# Owner 01/12 18:30Z (Kiel-Köln): « juste une prudence sur le moins de 3,5 en Allemagne » - German games run high
+# (36 followed: 3.3 goals a game, 17 with 4+, both teams scored in 22): the under 3.5 there loses 3 points of chance.
+GERMANY_UNDER_PENALTY = 0.03
+GERMANY = ("Bundesliga", "Allemagne")
 UCL_BENCH_MAX = 2
 # Owner 2026-11-27 12:48-12:51Z, two groups only. Usual starters missing from the XI (on the bench or out of the
 # squad), counting only those who matter (bench_that_matters: key players, or replaced by a clearly weaker player):
@@ -359,6 +363,8 @@ def foot_options(m: dict, luck: tuple | None = None, weak: dict | None = None, c
         if side and before_ucl == {"home": "domicile", "away": "exterieur"}[side] and fam in (
                 "victoire", "double_chance", "rembourse_si_nul"):
             chance -= UCL_PENALTY
+        if fam == "moins_3_5" and any(x in str(m.get("competition") or "") for x in GERMANY):
+            chance -= GERMANY_UNDER_PENALTY
         if shift and fam.startswith(("plus_", "moins_")) and fam.endswith(GOALS_LINES):
             chance += shift if fam.startswith("plus_") else -shift
         if side:  # the balance: backing the opponent of a very weakened side
