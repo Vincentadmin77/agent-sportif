@@ -306,3 +306,15 @@ def test_calendar_rule_is_the_one_match_just_before_the_ucl_or_an_international_
     assert mod._ucl_calendar(m, ko) is None  # no national-team match in the gap: a winter break, not a big match
     national.append({"league": {"id": 32}})  # World Cup qualifiers in the gap
     assert mod._ucl_calendar(m, ko) == {"exterieur": 14, "libelle": {"exterieur": mod.TREVE}}
+
+
+def test_under_3_5_in_germany_is_handled_with_care():
+    rows = [{"pari": "Moins de 3,5 buts", "cote": 1.55, "proba": 0.70, "proba_marche": 0.67},
+            {"pari": "Moins de 2,5 buts", "cote": 2.10, "proba": 0.50, "proba_marche": 0.48}]
+    base = {o["pari"]: o["chance"] for o in S.foot_options(_foot(rows))}
+    for comp in ("Bundesliga", "Coupe d'Allemagne"):
+        de = {o["pari"]: o["chance"] for o in S.foot_options({**_foot(rows), "competition": comp})}
+        assert de["Moins de 3,5 buts"] == round(base["Moins de 3,5 buts"] - S.GERMANY_UNDER_PENALTY, 4)
+        assert de["Moins de 2,5 buts"] == base["Moins de 2,5 buts"]
+    fr = {o["pari"]: o["chance"] for o in S.foot_options({**_foot(rows), "competition": "Ligue 1"})}
+    assert fr == base
