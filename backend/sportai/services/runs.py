@@ -74,11 +74,11 @@ def _history_seasons(now: datetime, competition: str = "") -> list[str]:
 
 
 UCL_DOMESTIC = ("FR1", "EN1", "ES1", "DE1", "IT1")
-DOMESTIC_CUPS = {"ENC": "EN1", "FRC": "FR1"}  # cup -> the league whose history rates its clubs
+DOMESTIC_CUPS = {"ENC": "EN1", "FRC": "FR1", "DEC": "DE1", "ESC": "ES1", "ITC": "IT1"}  # cup -> the league whose history rates its clubs
 # More history fitted with it (owner 2026-11-09): the Coupe de France's Ligue 2 and National clubs, tied to Ligue 1
 # by the cup's past rounds; the national teams of the Nations League by their World Cup, Euro and qualifiers.
 # Amateur clubs stay unrated (fewer than min_matches_per_team matches), so their ties get no position.
-EXTRA_HISTORY = {"FRC": ("FR2", "FR3", "FRC"), "UNL": ("WC", "WCQE", "EURO", "EUROQ")}
+EXTRA_HISTORY = {"FRC": ("FR2", "FR3", "FRC"), "DEC": ("DE2", "DEC"), "ESC": ("ES2", "ESC"), "ITC": ("IT2", "ITC"), "UNL": ("WC", "WCQE", "EURO", "EUROQ")}
 # European cups analysed with the cross-league model (owner 2026-10-15: the Europa League too, same rules as the
 # Champions League). Its calibration was fitted on the Champions League only (scripts/backtest_ucl.py).
 EUROPEAN_CUPS = ("UCL", "UEL")

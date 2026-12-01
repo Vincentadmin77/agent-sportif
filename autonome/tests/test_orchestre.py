@@ -44,4 +44,4 @@ def test_planning_aiguillage(monkeypatch):
 def test_championnats_toujours_frc_unl_basket(tmp_path):
     st = E.Store(tmp_path)
     st.set("reglages", "championnats", {"actifs": ["FR1", "XX"]})
-    assert E.championnats(st) == ["FR1", "FRC", "UNL", "NBA", "WNBA"]
+    assert E.championnats(st) == ["FR1", "FRC", "DEC", "ESC", "ITC", "UNL", "NBA", "WNBA"]

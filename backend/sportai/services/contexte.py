@@ -486,8 +486,8 @@ LEAGUE_NAMES = {61: "Ligue 1", 39: "Premier League", 140: "LaLiga", 78: "Bundesl
                 **CONTINENTAL}
 # the season calendars kept by calendrier.py, used when API-Football does not answer
 CALENDAR_LEAGUES = {"FR1": 61, "EN1": 39, "ES1": 140, "DE1": 78, "IT1": 135, "BR1": 71, "TR1": 203, "ENC": 48, "PT1": 94, "UCL": 2, "UEL": 3,
-                    "FRC": 66, "UNL": 5}
-NOT_LEAGUES = {66, 5}  # Coupe de France, Nations League: followed, never a championship
+                    "FRC": 66, "UNL": 5, "DEC": 81, "ESC": 143, "ITC": 137}
+NOT_LEAGUES = {66, 5, 81, 143, 137}  # Coupe de France, Nations League, German/Spanish/Italian cups: followed, never a championship
 KNOCKOUT = ("round of", "quarter", "semi", "final", "knockout", "play-off", "playoff", "8th", "16th", "1/8", "1/16")
 
 

@@ -29,8 +29,8 @@ FICHIERS = Path(os.getenv("ANALYTRACK_FICHIERS", "/mnt/project-files/agent-sport
 TRAVAIL = Path(os.getenv("ANALYTRACK_TRAVAIL", "/srv/analytrack/travail"))
 PY = sys.executable
 
-FOOT_AUTORISES = ["FR1", "EN1", "ES1", "DE1", "IT1", "BR1", "UCL", "UEL", "TR1", "ENC", "PT1", "FRC", "UNL"]
-TOUJOURS_FOOT = ["FRC", "UNL"]  # Vincent 09/11 : toujours ajoutés
+FOOT_AUTORISES = ["FR1", "EN1", "ES1", "DE1", "IT1", "BR1", "UCL", "UEL", "TR1", "ENC", "PT1", "FRC", "DEC", "ESC", "ITC", "UNL"]
+TOUJOURS_FOOT = ["FRC", "DEC", "ESC", "ITC", "UNL"]  # Vincent 09/11 (coupes All./Esp./Ita. 01/12) : toujours ajoutés
 BASKET = ["NBA", "WNBA"]  # Vincent 27/10 : toujours ajoutés
 LIGUES_TEST = "61,39,140,78,135,71,2,3,203,94,45,5,66"  # sélection test (13/11 : + Ligue des Nations, Coupe de France)
 # Vincent 26/11 : un seul acteur par sport. Foot = le spécialiste (V1), basket = le Sur-mesure Analytrack (sélection

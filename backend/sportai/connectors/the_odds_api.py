@@ -35,6 +35,9 @@ SPORT_KEYS = {
     "ENC": "soccer_england_efl_cup",
     "PT1": "soccer_portugal_primeira_liga",  # analysed since 2026-10-29 (owner)
     "FRC": "soccer_france_coupe_de_france",  # analysed since 2026-11-09 (owner)
+    "DEC": "soccer_germany_dfb_pokal",  # analysed since 2026-12-01 (owner)
+    "ESC": "soccer_spain_copa_del_rey",
+    "ITC": "soccer_italy_coppa_italia",
     "UNL": "soccer_uefa_nations_league",  # analysed since 2026-11-09 (owner)
 }
 
