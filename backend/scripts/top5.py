@@ -36,6 +36,14 @@ REGLES = {
     "specialiste": "Ses 5 positions où il se donne le plus de chances, une par match.",
     "test": "Ses 5 positions où le marché voit le plus de chances, une par match.",
 }
+# Owner 02/12 09:00Z: the day carnet keeps the matches before midnight (Paris); the night matches (Brazil...) only
+# enter it when the day has almost nothing. They get their own list, the specialist's night selection, published at
+# the evening's last pass (22:50 Paris, with the basket Sur-mesure) and counted apart.
+NUIT_A_PART_DU = "2026-12-02"
+PEU_DE_MATCHS = 3      # fewer evening matches than this: the night matches may complete the day carnet
+NUIT_PUBLIEE = (22, 50)  # Paris time on day J from which the night selection is built
+REGLE_NUIT = ("Sa sélection de nuit : ses 5 positions après minuit où il se donne le plus de chances, une par match, "
+              "publiée en fin de soirée avec le Sur-mesure basket et comptée à part.")
 
 
 def _load(path):
@@ -118,6 +126,11 @@ def _nuit(c: dict, jour: str) -> bool:
     return t.astimezone(ZoneInfo("Europe/Paris")).date().isoformat() > jour
 
 
+def _paris(now: datetime):
+    from zoneinfo import ZoneInfo
+    return now.astimezone(ZoneInfo("Europe/Paris"))
+
+
 def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False, late_ok: bool = False,
          soir_d_abord: str | None = None) -> list[dict]:
     """late_ok: the actor freezes its own picks at kick-off -45 min (tennis, the Mathématicien), so a pick that reaches
@@ -192,12 +205,27 @@ def build(jour, reg, spe, test, prev, now, retro=False) -> dict:
             if jour >= ARRET_DU and s in GARDES_TOP5 and a not in GARDES_TOP5[s]:
                 continue
             pool = [c for c in cands[s][a] if _in_range(s, c, a)]
+            nuit = []
+            if s == "foot" and a == "specialiste" and jour >= NUIT_A_PART_DU:
+                nuit = [c for c in pool if _nuit(c, jour)]
+                soir = [c for c in pool if not _nuit(c, jour)]
+                if len({c["match_id"] for c in soir}) >= PEU_DE_MATCHS:
+                    pool = soir
             ps = pick(pool, ((prev.get(s) or {}).get(a) or {}).get("positions"), now, retro,
                       late_ok=(s == "tennis" and a == "m"),
                       soir_d_abord=jour if s == "foot" and jour >= SOIR_D_ABORD_DU else None)
             if s in ODDS_SPORT and jour >= ODDS_SPORT_FROM and a != "test":
                 regle = regle.rstrip(".") + ", cote de 1,70 à 2,00."
             doc[s][a] = {"regle": regle, "positions": ps, "ratio": ratio(ps), "candidats": len(pool)}
+            if nuit:
+                pn = ((prev.get(s) or {}).get(a + "_nuit") or {}).get("positions")
+                p = _paris(now)
+                if retro or pn or p.date().isoformat() > jour or (p.date().isoformat() == jour and (p.hour, p.minute) >= NUIT_PUBLIEE):
+                    dans_jour = {c["match_id"] for c in ps}
+                    nn = [c for c in nuit if c["match_id"] not in dans_jour]
+                    psn = pick(nn, pn, now, retro)
+                    doc[s][a + "_nuit"] = {"regle": REGLE_NUIT, "positions": psn, "ratio": ratio(psn),
+                                           "candidats": len(nn)}
         if not doc[s]:
             del doc[s]
     return doc
