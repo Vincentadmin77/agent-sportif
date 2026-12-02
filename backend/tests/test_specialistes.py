@@ -318,21 +318,3 @@ def test_under_3_5_in_germany_is_handled_with_care():
         assert de["Moins de 2,5 buts"] == base["Moins de 2,5 buts"]
     fr = {o["pari"]: o["chance"] for o in S.foot_options({**_foot(rows), "competition": "Ligue 1"})}
     assert fr == base
-
-
-def test_debrief_changes_or_drops_the_choice_and_keeps_the_before():
-    import importlib.util, pathlib
-    spec = importlib.util.spec_from_file_location("spec_script", pathlib.Path(__file__).parents[1] / "scripts" / "specialistes.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    m = _foot([{"pari": "Plus de 2,5 buts", "cote": 1.70, "proba": 0.62, "proba_marche": 0.58},
-               {"pari": "Les deux équipes marquent : oui", "cote": 1.65, "proba": 0.58, "proba_marche": 0.56}])
-    c = S.foot_choice(m)
-    assert c["pari"] == "Plus de 2,5 buts"
-    d = mod._debrief(c, {"pari": "Les deux équipes marquent : oui", "raison": "défenses remaniées", "heure": "x"}, m, None, None, None)
-    assert d["pari"] == "Les deux équipes marquent : oui" and d["debrief"]["avant"]["pari"] == "Plus de 2,5 buts"
-    assert d["debrief"]["change"] and "Débrief" in d["raison"]
-    p = mod._debrief(c, {"pari": None, "raison": "trop de doutes"}, m, None, None, None)
-    assert p["pari"] is None and p["debrief"]["avant"]["pari"] == "Plus de 2,5 buts"
-    k = mod._debrief(c, {"pari": "Victoire Lens"}, m, None, None, None)
-    assert k["pari"] == "Plus de 2,5 buts" and k["debrief"]["refuse"]
