@@ -151,7 +151,28 @@ def _ucl_calendar(m: dict, ko: datetime | None) -> dict | None:
         return None
 
 
-def foot(day: str, matchs: dict[str, dict], prev: dict, now: datetime) -> dict:
+def _debrief(c: dict, d: dict, m: dict, luck, weak, cal) -> dict:
+    """Owner 02/12 08:15Z: the pre-match debrief (line-ups read with Claude, before the H-45 freeze) may change the
+    specialist's choice. d = {"pari": a market of this match or None to pass, "raison": why, "heure": ISO}.
+    The choice before the debrief is kept in c["debrief"] so its effect can be measured."""
+    before = {k: c.get(k) for k in ("pari", "cote_prise", "chance", "retenu") if k in c}
+    if d.get("pari") == c.get("pari"):
+        out = {**c}
+    elif d.get("pari") is None:
+        out = {"pari": None, "raison": f"Débrief avant match : je passe. {d.get('raison') or ''}".strip()}
+    else:
+        o = next((x for x in S.foot_options(m, luck, weak, cal) if x["pari"] == d["pari"]), None)
+        if o is None:  # the market is no longer offered between 1.50 and 2.30: the specialist keeps its own choice
+            return {**c, "debrief": {"avant": before, "apres": None, "refuse": "marché absent ou hors cote",
+                                     "raison": d.get("raison"), "heure": d.get("heure")}}
+        out = {k: v for k, v in o.items() if k not in ("ok", "chanceux")}
+        out["raison"] = f"Débrief avant match : {d.get('raison') or ''}".strip()
+    out["debrief"] = {"avant": before, "apres": out.get("pari"), "change": out.get("pari") != c.get("pari"),
+                      "raison": d.get("raison"), "heure": d.get("heure")}
+    return out
+
+
+def foot(day: str, matchs: dict[str, dict], prev: dict, now: datetime, debrief: dict | None = None) -> dict:
     try:  # xG of every league game, from the API-Football cache the morning goals refresh keeps up to date
         from sportai.services.goals_refresh import refresh_data
         history = refresh_data(now, None)[0]
@@ -169,7 +190,10 @@ def foot(day: str, matchs: dict[str, dict], prev: dict, now: datetime) -> dict:
         if not (p and (p.get("fige") or (ko and now >= ko))):  # a stored choice that no longer moves needs nothing
             weak = S.weakened(m, *_keys_of(m, ko or now)) if S.weakened(m) else None
         cal = _ucl_calendar(m, ko) if weak else None
-        c = S.record(p, S.foot_choice(m, luck, weak, cal), ko, now, frozen)
+        choice = S.foot_choice(m, luck, weak, cal)
+        if (debrief or {}).get(mid):
+            choice = _debrief(choice, debrief[mid], m, luck, weak, cal)
+        c = S.record(p, choice, ko, now, frozen)
         S.foot_settle(c, m)
         out[mid] = _keep({**c, "match": f"{m.get('domicile')} - {m.get('exterieur')}", "competition": m.get("competition"),
                           "coup_envoi": m.get("coup_envoi"), "score": m.get("score") if m.get("statut") == "termine" else None})
@@ -334,7 +358,8 @@ def main() -> None:
     past.pop("bilan", None)
     prev = past.get(day) or {}
     doc = {"jour": day, "agents": S.NAMES, "maj": now.isoformat(timespec="seconds"),
-           "foot": foot(day, _load(a.page, "matchs"), prev.get("foot") or {}, now),
+           "foot": foot(day, _load(a.page, "matchs"), prev.get("foot") or {}, now,
+                        (_load(a.page, "debrief_specialiste").get(day) or {}).get("foot")),
            "basket": {} if day >= BASKET_STOP else basket(day, _load(a.page, "basket_matchs"), prev.get("basket") or {}, now),
            "tennis": prev.get("tennis") or {}}
     if day >= BASKET_STOP:
