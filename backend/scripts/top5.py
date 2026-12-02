@@ -104,7 +104,22 @@ def candidates(reg: dict, spe: dict, test: dict) -> dict:
     return out
 
 
-def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False, late_ok: bool = False) -> list[dict]:
+# Owner 02/12 08:56Z (« priorité sur les matchs de la journée avant minuit, il prend trop de matchs Brésil à 1 h »):
+# from that day on, the foot list takes the matches that kick off before midnight in Paris first; a night match
+# (counted with the day before, 00:00-06:00 Paris) only fills the places the evening leaves free.
+SOIR_D_ABORD_DU = "2026-12-02"
+
+
+def _nuit(c: dict, jour: str) -> bool:
+    t = _when(c.get("coup_envoi"))
+    if t is None:
+        return False
+    from zoneinfo import ZoneInfo
+    return t.astimezone(ZoneInfo("Europe/Paris")).date().isoformat() > jour
+
+
+def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False, late_ok: bool = False,
+         soir_d_abord: str | None = None) -> list[dict]:
     """late_ok: the actor freezes its own picks at kick-off -45 min (tennis, the Mathématicien), so a pick that reaches
     the list a few seconds after that point (29/11, Cobolli +6,5 jeux, owner 30/11) still enters while the match has
     not started."""
@@ -130,7 +145,7 @@ def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False
         if frozen and not retro and prev is not None and not (late_ok and t is not None and now < t):
             continue  # its kick-off window passed before it entered the Top 5: too late to add it
         pool.append({**c, "fige": frozen})
-    pool.sort(key=lambda c: (-c["confiance"], c.get("coup_envoi") or ""))
+    pool.sort(key=lambda c: (bool(soir_d_abord) and _nuit(c, soir_d_abord), -c["confiance"], c.get("coup_envoi") or ""))
     seen = set(taken)
     for c in pool:
         if len(kept) >= N:
@@ -178,7 +193,8 @@ def build(jour, reg, spe, test, prev, now, retro=False) -> dict:
                 continue
             pool = [c for c in cands[s][a] if _in_range(s, c, a)]
             ps = pick(pool, ((prev.get(s) or {}).get(a) or {}).get("positions"), now, retro,
-                      late_ok=(s == "tennis" and a == "m"))
+                      late_ok=(s == "tennis" and a == "m"),
+                      soir_d_abord=jour if s == "foot" and jour >= SOIR_D_ABORD_DU else None)
             if s in ODDS_SPORT and jour >= ODDS_SPORT_FROM and a != "test":
                 regle = regle.rstrip(".") + ", cote de 1,70 à 2,00."
             doc[s][a] = {"regle": regle, "positions": ps, "ratio": ratio(ps), "candidats": len(pool)}
