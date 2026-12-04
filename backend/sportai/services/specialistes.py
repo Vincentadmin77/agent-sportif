@@ -247,12 +247,35 @@ def bench_that_matters(banc: list, xi: set, keys: list, fiche: dict | None) -> l
     return out
 
 
+# Owner 04/12 13:43Z (Bayern-Paderborn, 5 regulars out, « le spécialiste doit voir cette alerte »): before the
+# official line-ups, the announced absences (injured or suspended usual starters, not the doubtful ones) already count
+# for the « équipe 2 » group: 4 or more and that side is treated as an équipe 2 from the morning pass on, the
+# line-ups taking over once they are out. 1 to 3 = nothing, as with the line-ups.
+SURE_OUT = ("blessure", "suspendu")
+
+
+def announced_b_team(m: dict) -> dict | None:
+    """Before the line-ups: {side: state} when a side has B_TEAM_BENCH or more usual starters surely out
+    (m["absents"], titulaire_habituel), else None."""
+    ab = m.get("absents") or {}
+    out, any_b = {}, False
+    for side in ("domicile", "exterieur"):
+        gone = [a.get("joueur") for a in ab.get(side) or []
+                if isinstance(a, dict) and a.get("titulaire_habituel") and a.get("raison") in SURE_OUT and a.get("joueur")]
+        b = len(gone) >= B_TEAM_BENCH
+        any_b = any_b or b
+        out[side] = {"postes": {}, "niveau": "tres_diminuee" if b else None, "cles_absents": [], "hors_groupe": gone,
+                     "banc": [], "banc_compte": gone, "attaquants_absents": [], "gardien_absent": [],
+                     "avant_compo": True}
+    return out if any_b else None
+
+
 def weakened(m: dict, keys: dict | None = None, roles: dict | None = None) -> dict | None:
     """Both sides' state once the official line-ups are on the page (compositions), else None.
     keys: {"domicile": [key player names], "exterieur": [...]} (key_players), when known."""
     comp = m.get("compositions") or {}
     if not comp or "attente" in comp:
-        return None
+        return announced_b_team(m)
     out = {}
     for side in ("domicile", "exterieur"):
         b = comp.get(side) or {}

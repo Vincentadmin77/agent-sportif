@@ -318,3 +318,14 @@ def test_under_3_5_in_germany_is_handled_with_care():
         assert de["Moins de 2,5 buts"] == base["Moins de 2,5 buts"]
     fr = {o["pari"]: o["chance"] for o in S.foot_options({**_foot(rows), "competition": "Ligue 1"})}
     assert fr == base
+
+
+def test_announced_b_team_before_lineups():
+    """Owner 04/12 (Bayern-Paderborn): 4+ usual starters surely out before the line-ups = équipe 2 already."""
+    def ab(n, raison="blessure"):
+        return [{"joueur": f"P{i}", "raison": raison, "titulaire_habituel": True} for i in range(n)]
+    assert S.announced_b_team({"absents": {"domicile": ab(3), "exterieur": []}}) is None
+    assert S.announced_b_team({"absents": {"domicile": ab(4, "incertain"), "exterieur": []}}) is None
+    w = S.announced_b_team({"absents": {"domicile": ab(4), "exterieur": []}})
+    assert w["domicile"]["niveau"] == "tres_diminuee" and w["exterieur"]["niveau"] is None
+    assert S.weakened({"absents": {"domicile": ab(4), "exterieur": []}})["domicile"]["avant_compo"]
