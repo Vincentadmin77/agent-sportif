@@ -149,7 +149,7 @@ def test_build_doc_follows_the_page_format():
     assert doc["jour"] == "2026-10-27" and doc["statut"] == "a_venir" and doc["score"] is None
     assert doc["coup_envoi"] == "2026-10-27T23:30:00Z"
     assert doc["passages"] == {"h3": now.isoformat(), "analyse": now.isoformat()}
-    assert doc["score_estime"] == {"domicile": 118, "exterieur": 100, "cote": 1.15}  # 118.5 rounds half to even
+    assert doc["score_estime"] == {"domicile": 118, "exterieur": 100}  # 118.5 rounds half to even
     assert doc["proba_1x2"]["domicile"] > 0.9
     assert abs(doc["proba_1x2"]["domicile"] + doc["proba_1x2"]["exterieur"] - 1) < 1e-3
     assert doc["cotes_1x2"] == {"domicile": 1.15, "exterieur": 5.88}  # median of the books, not the best
@@ -447,11 +447,3 @@ def test_player_bets_kept_in_range_and_settled_from_the_box_score(monkeypatch):
     assert basket.settle_pick(pick, done)["resultat"] == "gagne"
     monkeypatch.setattr(basket, "_box", lambda gid, m: None)
     assert "resultat" not in basket.settle_pick(pick, done)  # box score not fetched yet: settled later
-
-
-def test_suspended_then_played_game_is_not_left_postponed():
-    now = datetime(2026, 11, 19, 5, 0, tzinfo=timezone.utc)
-    doc = {"statut": "en_direct", "score": "50-48", "reporte": True}
-    game = {"status": {"short": "FT"}, "scores": {"home": {"total": 105}, "away": {"total": 101}}}
-    new = basket.follow(game, doc, now)
-    assert new["statut"] == "termine" and "reporte" not in new

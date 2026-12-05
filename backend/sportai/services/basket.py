@@ -446,14 +446,11 @@ def build_doc(comp: str, game: dict, pred: Prediction | None, odds_entry: dict |
     win = {r["selection"]: r["cote_mediane"] for r in rows if r["marche_cle"] == "winner"}
     if {"home", "away"} <= win.keys():
         doc["cotes_1x2"] = {"domicile": win["home"], "exterieur": win["away"]}
-    if doc.get("cotes_1x2"):  # 22/11 (owner): the price of the estimated winner (overtime included), shown by the site
-        side = "domicile" if hp > ap else "exterieur"
-        doc["score_estime"]["cote"] = doc["cotes_1x2"][side]
     # house closing odds: rewritten at every pass before tip-off, so the last one (45 min before) is the closing line,
     # to measure the model against the market over the coming weeks
     doc["cotes_cloture"] = {"maj": now.isoformat(), "lignes": [
         {"marche": r["marche_cle"], "selection": r["selection"], "ligne": r["ligne"], "cote": r["cote_mediane"],
-         "cote_max": r["cote"], "proba_marche": r["proba_marche"], "proba": r["proba"]} for r in rows]}
+         "proba_marche": r["proba_marche"], "proba": r["proba"]} for r in rows]}
     return doc, bets(comp, rows, home, away)
 
 
@@ -580,7 +577,6 @@ def follow(game: dict, doc: dict, now: datetime) -> dict | None:
     hp, ap = game["scores"]["home"]["total"], game["scores"]["away"]["total"]
     if hp is None or ap is None:
         return None
-    new.pop("reporte", None)  # 19/11: a brief SUSP left Denver-Boston (played, 105-101) "reporte", its bet refunded
     new["score"] = f"{int(hp)}-{int(ap)}"
     new["score_quarts"] = quarters(game)
     if short in FINISHED:
