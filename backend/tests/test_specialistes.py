@@ -329,3 +329,14 @@ def test_announced_b_team_before_lineups():
     w = S.announced_b_team({"absents": {"domicile": ab(4), "exterieur": []}})
     assert w["domicile"]["niveau"] == "tres_diminuee" and w["exterieur"]["niveau"] is None
     assert S.weakened({"absents": {"domicile": ab(4), "exterieur": []}})["domicile"]["avant_compo"]
+
+
+def test_b_team_leans_to_the_unders():
+    """Owner 05/12 12:07Z (Bayern): an équipe 2 is not a reason to drop the match; the unders gain GOALS_SHIFT."""
+    rows = [{"pari": "Moins de 3,5 buts", "cote": 1.60, "proba": 0.64, "proba_marche": 0.62},
+            {"pari": "Plus de 1,5 buts", "cote": 1.50, "proba": 0.70, "proba_marche": 0.69}]
+    m = _with_lineups(_foot(rows), home_out=["A", "B", "C", "D"])
+    base = {o["pari"]: o["chance"] for o in S.foot_options(m)}
+    moved = {o["pari"]: o["chance"] for o in S.foot_options(m, None, S.weakened(m))}
+    assert moved["Moins de 3,5 buts"] == round(base["Moins de 3,5 buts"] + S.GOALS_SHIFT, 4)
+    assert moved["Plus de 1,5 buts"] == base["Plus de 1,5 buts"]
