@@ -100,7 +100,8 @@ def candidates(reg: dict, spe: dict, test: dict) -> dict:
             out[sport]["specialiste"].append({"match_id": key, "match": s.get("match"),
                                               "competition": s.get("competition"), "coup_envoi": s.get("coup_envoi"),
                                               "pari": s["pari"], "cote": s["cote_prise"], "confiance": round(conf, 4),
-                                              "resultat": _res(s.get("resultat"))})
+                                              "resultat": _res(s.get("resultat")),
+                                              "_spe_fige": bool(s.get("fige"))})
     for t in test.get("positions") or []:
         sport = t.get("sport", "foot")
         if sport in out and t.get("pari") and _num(t.get("cote")):
@@ -131,33 +132,52 @@ def _paris(now: datetime):
     return now.astimezone(ZoneInfo("Europe/Paris"))
 
 
+# Owner 05/12 (via the coordinator): the foot spécialiste now reads the official line-up itself and freezes its own
+# choice after reading it, from kick-off -60 min, at the latest -15 min. From that day on, foot.specialiste follows
+# the spécialiste: a position freezes as soon as the spécialiste froze it, at the latest 15 min before kick-off, and
+# it freezes with the spécialiste's latest choice for that match.
+SUIT_SPE_DU = "2026-12-05"
+FREEZE_SPE = timedelta(minutes=15)
+
+
+def _clean(c: dict) -> dict:
+    return {k: v for k, v in c.items() if k != "_spe_fige"}
+
+
 def pick(cands: list[dict], prev: list[dict], now: datetime, retro: bool = False, late_ok: bool = False,
-         soir_d_abord: str | None = None) -> list[dict]:
+         soir_d_abord: str | None = None, suit_spe: bool = False) -> list[dict]:
     """late_ok: the actor freezes its own picks at kick-off -45 min (tennis, the Mathématicien), so a pick that reaches
     the list a few seconds after that point (29/11, Cobolli +6,5 jeux, owner 30/11) still enters while the match has
-    not started."""
+    not started.
+    suit_spe: foot spécialiste from SUIT_SPE_DU, frozen when the spécialiste froze it or at kick-off -15 min."""
+    freeze = FREEZE_SPE if suit_spe else FREEZE
     by_match = {c["match_id"]: c for c in cands}
     kept = []
     for p in prev or []:
         t = _when(p.get("coup_envoi"))
-        if not p.get("fige") and t is not None and now >= t - FREEZE:
-            p = {**p, "fige": True}  # it was in the Top 5 when its window closed: it stays
+        fresh = by_match.get(p["match_id"])
+        if not p.get("fige"):
+            due = t is not None and now >= t - freeze
+            if suit_spe and fresh and (fresh.get("_spe_fige") or due):
+                p = {**_clean(fresh), "fige": True}  # frozen with the spécialiste's own (latest) choice
+            elif due:
+                p = {**p, "fige": True}  # it was in the Top 5 when its window closed: it stays
         if p.get("fige"):
-            fresh = by_match.get(p["match_id"])
             # a frozen position never changes; only its result is read back
             if fresh and fresh.get("pari") == p.get("pari") and fresh.get("resultat"):
                 p = {**p, "resultat": fresh["resultat"]}
-            kept.append(p)
+            kept.append(_clean(p))
     taken = {p["match_id"] for p in kept}
     pool = []
     for c in cands:
         if c["match_id"] in taken:
             continue
         t = _when(c.get("coup_envoi"))
-        frozen = retro or (t is not None and now >= t - FREEZE)
-        if frozen and not retro and prev is not None and not (late_ok and t is not None and now < t):
+        late = t is not None and now >= t - freeze
+        frozen = retro or late or (suit_spe and bool(c.get("_spe_fige")))
+        if late and not retro and prev is not None and not (late_ok and t is not None and now < t):
             continue  # its kick-off window passed before it entered the Top 5: too late to add it
-        pool.append({**c, "fige": frozen})
+        pool.append({**_clean(c), "fige": frozen})
     pool.sort(key=lambda c: (bool(soir_d_abord) and _nuit(c, soir_d_abord), -c["confiance"], c.get("coup_envoi") or ""))
     seen = set(taken)
     for c in pool:
@@ -213,7 +233,8 @@ def build(jour, reg, spe, test, prev, now, retro=False) -> dict:
                     pool = soir
             ps = pick(pool, ((prev.get(s) or {}).get(a) or {}).get("positions"), now, retro,
                       late_ok=(s == "tennis" and a == "m"),
-                      soir_d_abord=jour if s == "foot" and jour >= SOIR_D_ABORD_DU else None)
+                      soir_d_abord=jour if s == "foot" and jour >= SOIR_D_ABORD_DU else None,
+                      suit_spe=(s == "foot" and a == "specialiste" and jour >= SUIT_SPE_DU))
             if s in ODDS_SPORT and jour >= ODDS_SPORT_FROM and a != "test":
                 regle = regle.rstrip(".") + ", cote de 1,70 à 2,00."
             doc[s][a] = {"regle": regle, "positions": ps, "ratio": ratio(ps), "candidats": len(pool)}
@@ -223,7 +244,7 @@ def build(jour, reg, spe, test, prev, now, retro=False) -> dict:
                 if retro or pn or p.date().isoformat() > jour or (p.date().isoformat() == jour and (p.hour, p.minute) >= NUIT_PUBLIEE):
                     dans_jour = {c["match_id"] for c in ps}
                     nn = [c for c in nuit if c["match_id"] not in dans_jour]
-                    psn = pick(nn, pn, now, retro)
+                    psn = pick(nn, pn, now, retro, suit_spe=jour >= SUIT_SPE_DU)
                     doc[s][a + "_nuit"] = {"regle": REGLE_NUIT, "positions": psn, "ratio": ratio(psn),
                                            "candidats": len(nn)}
         if not doc[s]:
