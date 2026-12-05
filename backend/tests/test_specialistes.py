@@ -329,3 +329,40 @@ def test_announced_b_team_before_lineups():
     w = S.announced_b_team({"absents": {"domicile": ab(4), "exterieur": []}})
     assert w["domicile"]["niveau"] == "tres_diminuee" and w["exterieur"]["niveau"] is None
     assert S.weakened({"absents": {"domicile": ab(4), "exterieur": []}})["domicile"]["avant_compo"]
+
+
+def test_foot_waits_for_its_own_line_ups_before_freezing(monkeypatch):
+    """Owner 05/12 (« confirmer à H-1 »): frozen from H-60 once the line-ups are read, else at H-15 at the latest."""
+    import importlib.util, pathlib
+    from datetime import datetime, timedelta, timezone
+    spec = importlib.util.spec_from_file_location("spec_script3", pathlib.Path(__file__).parents[1] / "scripts" / "specialistes.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    ko = datetime(2026, 12, 5, 19, 30, tzinfo=timezone.utc)
+    assert not mod.foot_frozen(ko, ko - timedelta(minutes=39), False)  # Bayern 04/12: no line-ups at H-39 -> wait
+    assert mod.foot_frozen(ko, ko - timedelta(minutes=39), True)
+    assert not mod.foot_frozen(ko, ko - timedelta(minutes=65), True)
+    assert mod.foot_frozen(ko, ko - timedelta(minutes=9), False)
+
+    fx = {"fixture": {"id": 7}, "league": {"season": 2026},
+          "teams": {"home": {"id": 1, "name": "Bayern München"}, "away": {"id": 2, "name": "Union Berlin"}}}
+    calls = []
+
+    class Api:
+        def _get(self, path, params, ttl):
+            calls.append(path)
+            if path == "/status":
+                return {"response": {"requests": {"current": 0, "limit_day": 7500}}}
+            return {"response": [fx]}
+        def lineups(self, fid, ttl=300):
+            calls.append(("lineups", fid))
+            return [{"team": {"id": t}, "formation": "4-3-3", "startXI": [], "substitutes": []} for t in (1, 2)]
+        def team_players(self, *a):
+            return []
+    monkeypatch.setattr(mod, "_API", Api())
+    m = {"domicile": "Bayern Munich", "exterieur": "Union Berlin"}
+    assert not mod.own_lineups(dict(m), ko, ko - timedelta(minutes=90)) and calls == []  # too early: no call
+    got = dict(m)
+    assert mod.own_lineups(got, ko, ko - timedelta(minutes=39))
+    assert ("lineups", 7) in calls and "attente" not in got["compositions"]
+    assert mod.own_lineups({**m, "compositions": {"domicile": {}}}, ko, ko - timedelta(minutes=90))  # page has them

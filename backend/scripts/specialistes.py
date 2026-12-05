@@ -26,7 +26,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sportai.services import specialistes as S  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
-FREEZE = timedelta(minutes=45)
+FREEZE = timedelta(minutes=45)  # basket (and foot before 05/12)
+# Owner 05/12 12:05Z and 12:12Z (« confirmer à H-1 », « il doit s'adapter à la compo finale » ; Bayern 04/12 frozen at
+# H-39 before its line-ups were read): the foot specialist fetches the official line-ups itself from H-70 and freezes
+# only once it has read them, from H-60; without line-ups it waits until H-15 at most. Hourly passes at :21 and :51
+# give every kick-off one pass between H-40 and H-10.
+LINEUP_LOOK = timedelta(minutes=70)
+LINEUP_FREEZE = timedelta(minutes=60)
+LAST_CALL = timedelta(minutes=15)
 # API-Football quota (coordinator 27/11 19:06Z, 7 382 of 7 500 used): the hourly run is a new process each time, so
 # without a disk cache every run downloaded both squads (/players, all pages) and next fixtures of every match again.
 # One provider per run and a disk cache kept between runs: a squad is then fetched about every 6 h, not every hour.
@@ -151,6 +158,45 @@ def _ucl_calendar(m: dict, ko: datetime | None) -> dict | None:
         return None
 
 
+def _fixture_of(m: dict, ko: datetime) -> dict | None:
+    """The API-Football fixture of a page match (the page keeps no fixture id): same day, closest team names."""
+    import difflib
+    fx = _api()._get("/fixtures", {"date": ko.astimezone(timezone.utc).date().isoformat()}, ttl=3600).get("response", [])
+    want = f"{m.get('domicile')} {m.get('exterieur')}".lower()
+
+    def score(f):
+        return difflib.SequenceMatcher(None, f"{f['teams']['home']['name']} {f['teams']['away']['name']}".lower(),
+                                       want).ratio()
+    best = max(fx, key=score, default=None)
+    return best if best and score(best) > 0.6 else None
+
+
+def own_lineups(m: dict, ko: datetime | None, now: datetime) -> bool:
+    """Official line-ups for the specialist, fetched by itself from H-70 when the page does not have them yet
+    (filled into m in memory only: the page's match document is not written). True once m has them."""
+    from sportai.services.lineups import fill_compositions, lineup_published
+    if lineup_published(m):
+        return True
+    if not ko or not ko - LINEUP_LOOK <= now < ko or not _quota_ok():
+        return False
+    try:
+        fx = _fixture_of(m, ko)
+        if not fx:
+            return False
+        api = _api()
+        return fill_compositions(m, fx, api.lineups(fx["fixture"]["id"], ttl=300), api.team_players, None)
+    except Exception as e:  # noqa: BLE001 - then it waits, and freezes at H-15 at the latest
+        print(f"line-ups unavailable for {m.get('domicile')} - {m.get('exterieur')} ({str(e)[:120]})", file=sys.stderr)
+        return False
+
+
+def foot_frozen(ko: datetime | None, now: datetime, lineups: bool) -> bool:
+    """Owner 05/12: frozen once the official line-ups are read and kick-off is an hour away, else at H-15."""
+    if not ko:
+        return False
+    return (lineups and now >= ko - LINEUP_FREEZE) or now >= ko - LAST_CALL
+
+
 def foot(day: str, matchs: dict[str, dict], prev: dict, now: datetime) -> dict:
     try:  # xG of every league game, from the API-Football cache the morning goals refresh keeps up to date
         from sportai.services.goals_refresh import refresh_data
@@ -162,11 +208,12 @@ def foot(day: str, matchs: dict[str, dict], prev: dict, now: datetime) -> dict:
         if m.get("jour") != day or m.get("sport", "foot") != "foot":
             continue
         ko = _aware(m.get("coup_envoi"))
-        frozen = bool((m.get("passages") or {}).get("m45")) or bool(ko and now >= ko - FREEZE)
-        luck = (S.xg_luck(history, m.get("domicile"), ko or now), S.xg_luck(history, m.get("exterieur"), ko or now))
         p = prev.get(mid)
+        moving = not (p and (p.get("fige") or (ko and now >= ko)))
+        frozen = foot_frozen(ko, now, moving and own_lineups(m, ko, now))
+        luck = (S.xg_luck(history, m.get("domicile"), ko or now), S.xg_luck(history, m.get("exterieur"), ko or now))
         weak = None
-        if not (p and (p.get("fige") or (ko and now >= ko))):  # a stored choice that no longer moves needs nothing
+        if moving:  # a stored choice that no longer moves needs nothing
             weak = S.weakened(m, *_keys_of(m, ko or now)) if S.weakened(m) else None
         cal = _ucl_calendar(m, ko) if weak else None
         c = S.record(p, S.foot_choice(m, luck, weak, cal), ko, now, frozen)
