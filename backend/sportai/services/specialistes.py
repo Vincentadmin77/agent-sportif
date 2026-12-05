@@ -377,10 +377,6 @@ def foot_options(m: dict, luck: tuple | None = None, weak: dict | None = None, c
         # no over-goals and no « les deux marquent : oui » on that match (pass rather than lose).
         if b_team and (fam in ("plus_" + x for x in GOALS_LINES) or fam == "btts_oui"):
             continue
-        # Owner 05/12 12:07Z (Bayern): don't drop the match, adapt: a side without its starters has less power,
-        # the game gets harder for it and goes lower -> the unders (2.5 / 3.5) gain GOALS_SHIFT.
-        if b_team and fam in ("moins_" + x for x in GOALS_LINES):
-            chance += GOALS_SHIFT
         # Owner 27/11: full side = straight win; weakened side = adapt to win-or-draw (double chance, draw no bet)
         # rather than drop it, and pass when even that is not good enough.
         if w.get("niveau") == "tres_diminuee":
